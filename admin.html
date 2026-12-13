@@ -157,8 +157,9 @@
 
     <div class="adm-pane" id="pane-subs" role="tabpanel" hidden>
       <div class="adm-bar"><h2 class="h3">Submissions <span class="muted" id="subCount"></span></h2>
-        <span class="row-btns"><button class="btn btn-sm btn-ghost" type="button" data-act="sub-people-export" title="One row per person in a team that submitted: name, email, WhatsApp number and the project">Download people CSV</button><button class="btn btn-sm btn-ghost" type="button" data-act="sub-export" title="One row per project">Download projects CSV</button><button class="btn btn-sm btn-ghost" type="button" data-act="reload">↻ Refresh</button></span></div>
-      <p class="muted small">Anyone in a team can submit, once per team, from their team page, after the problem statement and before the deadline. “Reopen” removes a submission so the team can submit again. Each project lists everyone in the team with their email and WhatsApp number; people whose team has not submitted are not here.</p>
+        <span class="row-btns"><button class="btn btn-sm" type="button" data-act="cert-all" title="One PDF per person in a team that submitted, except the winning teams">Download all certificates (.zip)</button><button class="btn btn-sm btn-ghost" type="button" data-act="sub-people-export" title="One row per person in a team that submitted: name, email, WhatsApp number and the project">Download people CSV</button><button class="btn btn-sm btn-ghost" type="button" data-act="sub-export" title="One row per project">Download projects CSV</button><button class="btn btn-sm btn-ghost" type="button" data-act="reload">↻ Refresh</button></span></div>
+      <p class="muted small">Anyone in a team can submit, once per team, from their team page, after the problem statement and before the deadline. “Reopen” removes a submission so the team can submit again. Each project lists everyone in the team with their email and WhatsApp number; people whose team has not submitted are not here. “Certificate” downloads that person's participation certificate: students download their own from the Certificate button on the site.</p>
+      <p class="muted small" id="certNote"></p>
       <div class="adm-subs" id="subList"></div>
     </div>
     <div class="adm-pane" id="pane-activity" role="tabpanel" hidden>
@@ -245,6 +246,7 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
+<script src="certificate.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

@@ -102,9 +102,9 @@
     clearTimeout(waListTimer); clearTimeout(waChatTimer);
     if (waDlg.open) waDlg.close();
     WA.list = []; WA.seen = 0;
-    ["#teamList", "#ovBody", "#actList", "#moveList", "#probPreview", "#teamCount", "#nCount", "#waList", "#waChat", "#waCount", "#subList", "#subCount"].forEach((s) => { const el = $(s); if (el) el.innerHTML = ""; });
+    ["#teamList", "#ovBody", "#actList", "#moveList", "#probPreview", "#teamCount", "#nCount", "#waList", "#waChat", "#waCount", "#subList", "#subCount", "#certNote"].forEach((s) => { const el = $(s); if (el) el.innerHTML = ""; });
     ["#teamSearch", "#pText", "#pLink", "#nTitle", "#nBody", "#lPass", "#moveSearch", "#waSearch", "#waText"].forEach((s) => { const el = $(s); if (el) el.value = ""; });
-    Object.assign(S, { teams: [], total: 0, offset: 0, notifyTeam: null, moving: null, search: "" });
+    Object.assign(S, { teams: [], total: 0, offset: 0, notifyTeam: null, moving: null, search: "", subs: [], certs: [] });
     $("#admEmail").textContent = "";
     $("#admWho").hidden = true;
     view("#admLogin");
@@ -524,16 +524,53 @@
   }
   const subPerson = (p) => `<li><span><b>${esc(p.name)}</b>${p.leader ? ` <span class="lead">Leader</span>` : ""}${p.signedUp ? "" : ` <small class="muted">added by the leader, hasn't signed up</small>`}</span>
       ${p.email ? `<a href="${esc(mailto(p.email))}">✉️ ${esc(p.email)}</a>` : `<span class="muted">no email</span>`}
-      ${waNum(p.whatsapp) ? `<a href="https://wa.me/${esc(waNum(p.whatsapp))}" target="_blank" rel="noopener">📱 +${esc(waNum(p.whatsapp))}</a>` : `<span class="muted">no number</span>`}</li>`;
+      ${waNum(p.whatsapp) ? `<a href="https://wa.me/${esc(waNum(p.whatsapp))}" target="_blank" rel="noopener">📱 +${esc(waNum(p.whatsapp))}</a>` : `<span class="muted">no number</span>`}
+      ${p.cert ? `<button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert - 1}" title="Certificate id ${esc(CERT.certId(p.name, p.email, p.team))}">Certificate</button>` : `<span class="muted">${p.winner ? "winner" : ""}</span>`}</li>`;
+  // certificates (certificate.js): everyone in a team that submitted, except the winning teams in config.js
+  const CERT = window.BuildathonCert;
+  function certPeople(subs, by) {
+    const list = [];
+    subs.forEach((s) => {
+      const win = CERT ? CERT.winner(s.team) : "";
+      (by[s.teamCode] || []).forEach((p) => {
+        p.winner = !!win;
+        p.cert = 0;
+        if (CERT && !win && String(p.name || "").trim()) { list.push({ name: p.name, email: p.email, team: s.team, github: s.githubLink }); p.cert = list.length; }
+      });
+    });
+    return list;
+  }
+  async function certOne(btn, i) {
+    const p = (S.certs || [])[i];
+    if (!p) return;
+    await busy(btn, async () => { await CERT.download(p); toast(`Certificate of ${p.name} downloaded.`); });
+  }
+  async function certAll(btn) {
+    const list = S.certs || [];
+    if (!list.length) { toast("No certificates to make: no team has submitted, or only the winning teams have.", true); return; }
+    if (!confirm(`Make ${num(list.length)} certificates and download them as one .zip file? This takes about a minute and the file is about ${num(Math.ceil(list.length * 1.15))} MB. Keep this tab open.`)) return;
+    const label = btn.textContent;
+    await busy(btn, async () => {
+      try {
+        const r = await CERT.downloadAll(list, `buildathon-certificates-${new Date().toISOString().slice(0, 10)}.zip`, (d, n) => { btn.textContent = `Making ${d} of ${n}…`; });
+        toast(`${num(r.made)} certificates downloaded.${r.failed.length ? ` ${num(r.failed.length)} could not be made.` : ""}`);
+        if (r.failed.length) alert("These certificates could not be made:\n\n" + r.failed.map((f) => `${f.name}: ${f.error}`).join("\n"));
+      } finally { btn.textContent = label; }
+    });
+  }
   async function loadSubs() {
     const got = await busy(null, () => Promise.all([rpc("admin_submissions"), rpc("admin_export")]));
     if (!got) return;
     const list = got[0], by = subPeople(list, got[1]);
     S.subs = list;
+    S.certs = certPeople(list, by);
+    const wins = list.filter((s) => CERT && CERT.winner(s.team)).map((s) => s.team);
+    $("#certNote").textContent = `${num(S.certs.length)} ${S.certs.length === 1 ? "certificate" : "certificates"} to give. `
+      + (wins.length ? `Left out as winning teams: ${wins.join(", ")}.` : "No submitted team matches the winners' names in config.js.");
     const people = list.reduce((n, s) => n + (by[s.teamCode] || []).length, 0);
     $("#subCount").textContent = `(${num(list.length)} ${list.length === 1 ? "project" : "projects"} · ${num(people)} ${people === 1 ? "person" : "people"})`;
     $("#subList").innerHTML = list.length ? list.map((s) => `<div class="adm-card adm-sub">
-        <div class="adm-sub-head"><div><h3>${esc(s.title)}</h3><p class="muted small">${esc(s.team)} · ${num(s.teamSize)} people · leader ${esc(s.leader || "–")}${s.submittedBy && s.submittedBy !== s.leader ? ` · submitted by ${esc(s.submittedBy)}` : ""} · ${esc(fmt(s.submittedAt))}${s.driveLink ? "" : ' · <b class="no">old form: no Drive folder yet</b>'}</p></div>
+        <div class="adm-sub-head"><div><h3>${esc(s.title)}${CERT && CERT.winner(s.team) ? ` <span class="lead">Winner: no participation certificate</span>` : ""}</h3><p class="muted small">${esc(s.team)} · ${num(s.teamSize)} people · leader ${esc(s.leader || "–")}${s.submittedBy && s.submittedBy !== s.leader ? ` · submitted by ${esc(s.submittedBy)}` : ""} · ${esc(fmt(s.submittedAt))}${s.driveLink ? "" : ' · <b class="no">old form: no Drive folder yet</b>'}</p></div>
           <button class="btn btn-sm btn-ghost" type="button" data-act="sub-delete" data-id="${esc(s.teamId)}" data-name="${esc(s.team)}">Reopen</button></div>
         <p>${esc(s.summary)}</p>
         <p class="adm-sub-links">${link(s.projectLink, s.driveLink ? "Live product" : "Project")}${link(s.websiteLink, s.driveLink ? "Landing page" : "Website")}${link(s.videoLink, s.driveLink ? "Explainer video" : "Promo video")}${link(s.driveLink, "Drive folder")}${link(s.githubLink, "GitHub")}${link(s.instagramLink, "Instagram")}${link(s.xLink, "X")}</p>
@@ -546,8 +583,10 @@
     await busy(btn, async () => {
       const [subs, all] = await Promise.all([rpc("admin_submissions"), rpc("admin_export")]);
       const by = subPeople(subs, all), rows = [];
-      subs.forEach((s) => (by[s.teamCode] || []).forEach((p) => rows.push({ ...s, name: p.name, email: p.email, whatsapp: p.whatsapp, leader: p.leader, signedUp: p.signedUp })));
-      const cols = ["name", "email", "whatsapp", "leader", "signedUp", "team", "teamCode", "title", "summary", "projectLink", "websiteLink", "videoLink", "driveLink", "githubLink", "instagramLink", "xLink", "postLinks", "submittedAt"];
+      certPeople(subs, by);
+      subs.forEach((s) => (by[s.teamCode] || []).forEach((p) => rows.push({ ...s, name: p.name, email: p.email, whatsapp: p.whatsapp, leader: p.leader, signedUp: p.signedUp,
+        certificateId: p.cert ? CERT.certId(p.name, p.email, s.team) : "", certificateFile: p.cert ? CERT.fileName({ name: p.name, email: p.email, team: s.team }) : "" })));
+      const cols = ["name", "email", "whatsapp", "leader", "signedUp", "certificateId", "certificateFile", "team", "teamCode", "title", "summary", "projectLink", "websiteLink", "videoLink", "driveLink", "githubLink", "instagramLink", "xLink", "postLinks", "submittedAt"];
       const cell = (v) => { let s = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       const csv = "﻿" + [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
       const a = document.createElement("a");
@@ -728,6 +767,8 @@
       case "export": return exportCsv(b);
       case "sub-export": return exportSubs(b);
       case "sub-people-export": return exportSubPeople(b);
+      case "cert": return certOne(b, Number(d.i));
+      case "cert-all": return certAll(b);
       case "sub-delete":
         if (!confirm(`Remove the submission of ${d.name}? Anyone in their team can then submit again.`)) return;
         return busy(b, async () => { await rpc("admin_delete_submission", { p_team: d.id }); toast("Submission removed. The team was told."); loadSubs(); });
