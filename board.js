@@ -1998,8 +1998,10 @@
     if (!S.team) return "Certificates are for people in a team that submitted a project.";
     if (!S.team.submission) return "Your team didn't submit a project, so there is no certificate.";
     if (CERT.winner(S.team.name)) return "Winning teams get a different certificate from TuteDude.";
+    if (!CERT.qrTarget(certLinks(S.team.submission))) return "Your team's submission has no project link for the certificate. Message the organisers.";
     return "";
   }
+  const certLinks = (s) => ({ github: s.github, product: s.product, instagram: s.instagram, video: s.video, site: s.site, x: s.x, others: [s.drive, s.posts].join("\n") });
   let certBusy = false;
   async function getCertificate(btn) {
     if (!CERT_ON || certBusy) return;
@@ -2010,14 +2012,14 @@
     certBusy = true;
     if (btn) { btn.disabled = true; btn.textContent = "Making it…"; }
     try {
-      await CERT.download({ name: S.me.name, email: S.me.email, team: S.team.name, github: S.team.submission.github });
+      await CERT.download({ name: S.me.name, email: S.me.email, team: S.team.name, ...certLinks(S.team.submission) });
       toast(`Your certificate is downloaded, ${first(S.me.name)}.`);
     } catch (e) { toast((e && e.message) || "The certificate couldn't be made. Try again.", true); }
     finally { certBusy = false; if (btn) { btn.disabled = false; btn.textContent = label; } }
   }
   const certHtml = (t) => (CERT_ON && S.team === t && !certBlock()
     ? `<div class="submit-card cert-card"><p class="kicker">${ic("award")} Your certificate</p>
-        <p>Your certificate of participation is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${CERT.githubUrl(t.submission.github) ? "your team's GitHub repo" : "the Buildathon page"}.</p>
+        <p>Your certificate of participation is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel" }[CERT.qrTarget(certLinks(t.submission)).kind]}.</p>
         <span class="row-btns"><button class="btn btn-sm" type="button" data-act="certificate">Download certificate</button></span></div>` : "");
 
   function navSubmit() {
