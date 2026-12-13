@@ -16,6 +16,7 @@
 (function () {
   "use strict";
   const C = window.BUILDATHON || {};
+  const CERT = window.BuildathonCert, CERT_ON = !!(CERT && (C.certificate || {}).on);   // participation certificates (certificate.js)
   const DOMAINS = C.domains || [];
   const DOM = Object.fromEntries(DOMAINS.map((d) => [d.key, d]));
   const MAX = C.maxTeamSize || 4, MIN = C.minTeamSize || 2;
@@ -973,6 +974,7 @@
     const subNav = submitOpen() && !(S.team && S.team.submission && S.team.submission.drive);
     $$("[data-submit-btn]").forEach((b) => { b.hidden = !subNav; });
     $$("[data-reg-btn]").forEach((b) => { b.hidden = subNav; });
+    $$("[data-cert-btn]").forEach((b) => { b.hidden = !CERT_ON; });
     const eb = $("#heroEyebrow");
     if (eb) eb.textContent = lk ? "TuteDude Buildathon 2026 · Registrations closed" : "TuteDude Buildathon 2026 · Registrations open";
     $("#boardTitle").textContent = S.team ? "Your team" : S.me ? "You're not in a team yet" : lk ? "Registration closed" : "Register your team";
@@ -1344,7 +1346,7 @@
       h += groupHtml(n <= 1) + findVideoHtml();
     }
     h += problemHtml(t);
-    h += submissionHtml(t, lead);
+    h += certHtml(t) + submissionHtml(t, lead);
     if (lockedNow && !ok) {
       h += addOpen && !t.submission
         ? `<div class="session-card warn"><div><h4>Only you are in ${esc(t.name)}</h4><p>A team needs at least ${MIN} people to take part. Share your team link below${lead ? ", or tap <b>Add a teammate</b>" : ""}, or join another team with its link.</p></div></div>`
@@ -1990,6 +1992,34 @@
   }
 
   // "Submit project" in the header and the menu: the submit form, or what's missing before the team can submit
+  /* ---------- participation certificate (certificate.js): for everyone in a team that submitted ---------- */
+  // "" when I can download my certificate, or why not
+  function certBlock() {
+    if (!S.team) return "Certificates are for people in a team that submitted a project.";
+    if (!S.team.submission) return "Your team didn't submit a project, so there is no certificate.";
+    if (CERT.winner(S.team.name)) return "Winning teams get a different certificate from TuteDude.";
+    return "";
+  }
+  let certBusy = false;
+  async function getCertificate(btn) {
+    if (!CERT_ON || certBusy) return;
+    if (!S.me) { openReclaim(); return; }   // registered on another phone or browser: get back to the team first
+    const why = certBlock();
+    if (why) { $("#board").scrollIntoView({ behavior: "smooth" }); toast(why, true); return; }
+    const label = btn ? btn.textContent : "";
+    certBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "Making it…"; }
+    try {
+      await CERT.download({ name: S.me.name, email: S.me.email, team: S.team.name, github: S.team.submission.github });
+      toast(`Your certificate is downloaded, ${first(S.me.name)}.`);
+    } catch (e) { toast((e && e.message) || "The certificate couldn't be made. Try again.", true); }
+    finally { certBusy = false; if (btn) { btn.disabled = false; btn.textContent = label; } }
+  }
+  const certHtml = (t) => (CERT_ON && S.team === t && !certBlock()
+    ? `<div class="submit-card cert-card"><p class="kicker">${ic("award")} Your certificate</p>
+        <p>Your certificate of participation is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${CERT.githubUrl(t.submission.github) ? "your team's GitHub repo" : "the Buildathon page"}.</p>
+        <span class="row-btns"><button class="btn btn-sm" type="button" data-act="certificate">Download certificate</button></span></div>` : "");
+
   function navSubmit() {
     const toBoard = () => $("#board").scrollIntoView({ behavior: "smooth" });
     if (!S.me) { openReclaim(); return; }   // registered on another phone or browser: get back to the team first
@@ -2261,6 +2291,7 @@
         case "add-mate": return openMate();
         case "submit-open": return openSubmit();
         case "nav-submit": return navSubmit();
+        case "certificate": return getCertificate(b);
         case "remove-mate":
           if (confirm(`Remove ${b.dataset.name} from your team?`)) act(b, () => be.removeTeammate(b.dataset.id), `${b.dataset.name} was removed from your team.`);
           return;

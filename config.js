@@ -98,5 +98,16 @@ window.BUILDATHON = {
   findTeamGroup: "https://chat.whatsapp.com/FhYOYtRi1fCHaI8ltxmK3O",
 
   /* TuteDude Community: where students message the organisers (shown as "TuteDude Community" on the site) */
-  speakUp: "https://upskill.tutedude.com/course/lecture-growthhacking/community?channel=shared--speak-up"
+  speakUp: "https://upskill.tutedude.com/course/lecture-growthhacking/community?channel=shared--speak-up",
+
+  /* Participation certificates (certificate.js): everyone in a team that submitted a project can download one,
+     from the "Certificate" button in the header and from their team page. The QR code opens the team's GitHub
+     repo (the event page if the team gave none). The winning teams below get a different certificate, so they
+     are left out: the names are matched loosely (capitals, spaces and small spelling differences don't matter).
+     on: false hides the Certificate button. */
+  certificate: {
+    on: true,
+    winners: ["Marketing Maestros", "Builder's Shack", "Cosmic Builders"],
+    eventUrl: "https://buildathon.tutedude.com/"
+  }
 };

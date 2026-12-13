@@ -769,6 +769,7 @@ body.very-urgent .sticky-cta { background: #ffc2cb; }
 }
 @media (max-width: 820px) {
   .hdr-cta { display: inline-flex; margin-left: auto; min-height: 40px; padding: 0 14px; font-size: 15px; box-shadow: 3px 3px 0 var(--ink); }
+  .hdr-cta.hdr-cert { margin-left: 0; }
   .header-inner { gap: 10px; }
   .nav { max-height: calc(100dvh - 100%); overflow-y: auto; overscroll-behavior: contain; }
 }
@@ -779,6 +780,9 @@ body.very-urgent .sticky-cta { background: #ffc2cb; }
   .hero-copy .cd-box { order: 3; }
   .u-reveal { display: none; }
   .me .row-btns .btn { flex: 1 1 100%; }
+}
+@media (max-width: 520px) {
+  .hdr-cta.hdr-cert { display: none; }   /* no room next to the logo on a phone: it's in the menu */
 }
 @media (max-width: 360px) {
   .exclusive { font-size: 13px; padding: 6px 12px; }
@@ -1127,6 +1131,7 @@ details[open] .chev .ic { transform: rotate(45deg); }
 .submit-card h4 { font-size: 20px; overflow-wrap: anywhere; }
 .submit-card.done { background: #f0faf4; border-color: var(--green); }
 .submit-card.done .kicker { color: #17703d; }
+.submit-card.cert-card { background: #fff8e8; border-color: var(--ink); }
 .submit-card.closed { background: var(--tint); border-color: var(--line); }
 .sub-sum { color: var(--muted); overflow-wrap: anywhere; }
 .modal-full .form textarea { width: 100%; padding: 12px 14px; border: 1.5px solid #dccbe0; border-radius: 12px; background: #fff; font: inherit; color: var(--ink); resize: vertical; min-height: 84px; }
