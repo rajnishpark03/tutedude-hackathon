@@ -528,6 +528,7 @@
       ${p.cert ? `<button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert - 1}" title="Certificate id ${esc(CERT.certId(p.name, p.email, p.team))}">Certificate</button>` : `<span class="muted">${p.winner ? "winner" : ""}</span>`}</li>`;
   // certificates (certificate.js): everyone in a team that submitted, except the winning teams in config.js
   const CERT = window.BuildathonCert;
+  const certLinks = (s) => ({ github: s.githubLink, product: s.projectLink, instagram: s.instagramLink, video: s.videoLink, site: s.websiteLink, x: s.xLink, others: [s.driveLink, s.postLinks].join("\n") });
   function certPeople(subs, by) {
     const list = [];
     subs.forEach((s) => {
@@ -535,7 +536,7 @@
       (by[s.teamCode] || []).forEach((p) => {
         p.winner = !!win;
         p.cert = 0;
-        if (CERT && !win && String(p.name || "").trim()) { list.push({ name: p.name, email: p.email, team: s.team, github: s.githubLink }); p.cert = list.length; }
+        if (CERT && !win && String(p.name || "").trim() && CERT.qrTarget(certLinks(s))) { list.push({ name: p.name, email: p.email, team: s.team, ...certLinks(s) }); p.cert = list.length; }
       });
     });
     return list;
@@ -575,6 +576,7 @@
         <p>${esc(s.summary)}</p>
         <p class="adm-sub-links">${link(s.projectLink, s.driveLink ? "Live product" : "Project")}${link(s.websiteLink, s.driveLink ? "Landing page" : "Website")}${link(s.videoLink, s.driveLink ? "Explainer video" : "Promo video")}${link(s.driveLink, "Drive folder")}${link(s.githubLink, "GitHub")}${link(s.instagramLink, "Instagram")}${link(s.xLink, "X")}</p>
         ${s.postLinks ? `<p class="adm-sub-links">${s.postLinks.split("\n").filter(Boolean).map((u, i) => link(u, "Post " + (i + 1))).join("")}</p>` : ""}
+        ${CERT && !CERT.winner(s.team) ? ((q) => `<p class="small ${q && q.kind === "github" ? "muted" : "no"}">${!q ? "No project link in this submission: certificates can't be made for this team." : "Certificate QR opens: " + (q.kind === "github" ? "" : q.kind === "reel" ? "no GitHub or product link given, so the reel: " : "no GitHub link given, so: ") + esc(q.url)}</p>`)(CERT.qrTarget(certLinks(s))) : ""}
         <ul class="adm-sub-people">${(by[s.teamCode] || []).map(subPerson).join("")}</ul>
       </div>`).join("") : `<p class="muted">No submissions yet.</p>`;
   }

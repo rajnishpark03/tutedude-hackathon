@@ -1,11 +1,10 @@
 /* TuteDude Buildathon: participation certificates, made in the browser.
    The blank certificate (assets/certificate/template.pdf) gets the person's name, a certificate id and a QR code
-   that opens their team's GitHub repo. Used by the team page (board.js) and the organiser panel (admin.js).
+   that opens their team's work (GitHub repo, else live product, else reel). The QR never opens the event page. Used by the team page (board.js) and the organiser panel (admin.js).
    The libraries (vendor/pdf-lib, fontkit, qrcode) load only when a certificate is asked for. */
 (function (root) {
   "use strict";
   const CFG = ((root.BUILDATHON || {}).certificate) || {};
-  const EVENT_URL = CFG.eventUrl || "https://buildathon.tutedude.com/";
   const PAGE_H = 1223, CENTER_X = 882, NAME_MAX_W = 1150;
   const QR = { x: 134, y: PAGE_H - 1129, size: 116 };
 
@@ -36,10 +35,26 @@
     return `TD-${(letters + "XXXX").slice(0, 4)}-BLD-${100000 + (h % 900000)}`;
   }
 
-  const githubUrl = (u) => (/^https?:\/\/(www\.)?github\.com\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
-  function shortLink(url, limit) {
-    const s = url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
-    return s.length <= (limit || 46) ? s : s.slice(0, (limit || 46) - 3) + "...";
+  // a github.com link ("" if it isn't one); one typed without https:// still counts
+  function githubUrl(u) {
+    let s = String(u || "").trim();
+    if (/^(www\.)?github\.com\//i.test(s)) s = "https://" + s;
+    return /^https?:\/\/(www\.)?github\.com\/\S+$/i.test(s) ? s : "";
+  }
+  const webUrl = (u) => (/^https?:\/\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
+  // What the QR opens: always the team's own work, never the event page.
+  // The GitHub repo (a github.com link in another box counts when the GitHub box was left empty); no GitHub link →
+  // their live product; no product → their reel (the Instagram link, or an Instagram link among their posts); then
+  // the explainer video, landing page, Drive folder, a post or X. null when the team gave no link at all.
+  function qrTarget(p) {
+    const others = String(p.others || "").split(/\s+/);
+    const gh = githubUrl(p.github) || [p.product, p.site, ...others].map(githubUrl).find(Boolean);
+    if (gh) return { url: gh, kind: "github" };
+    if (webUrl(p.product)) return { url: webUrl(p.product), kind: "project" };
+    const reel = webUrl(p.instagram) || others.map(webUrl).find((u) => /^https?:\/\/(www\.)?instagram\.com\//i.test(u));
+    if (reel) return { url: reel, kind: "reel" };
+    const rest = webUrl(p.video) || webUrl(p.site) || others.map(webUrl).find(Boolean) || webUrl(p.x);
+    return rest ? { url: rest, kind: "project" } : null;
   }
   const fileName = (p) => `${certId(p.name, p.email, p.team)}_${cleanName(p.name).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")}.pdf`;
 
@@ -49,8 +64,9 @@
     const { PDFDocument, rgb } = lib.PDFLib;
     const name = cleanName(p.name).toUpperCase();
     if (!name) throw new Error("This person has no name.");
-    const id = certId(p.name, p.email, p.team), gh = githubUrl(p.github);
-    const target = gh || EVENT_URL;
+    const id = certId(p.name, p.email, p.team), qrTo = qrTarget(p);
+    if (!qrTo) throw new Error(`${cleanName(p.team) || "This team"} gave no project link, so there is nothing for the certificate's QR code to open.`);
+    const target = qrTo.url;
 
     const doc = await PDFDocument.load(files.template);
     doc.registerFontkit(lib.fontkit);
@@ -82,8 +98,8 @@
         c = e;
       }
     }
-    page.drawText(gh ? "Scan to see the project on GitHub" : "Scan to visit the event page", { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
-    page.drawText(shortLink(target), { x: 264, y: PAGE_H - 1091, size: 17, font: textFont, color: rgb(0x6b / 255, 0x0f / 255, 0x78 / 255) });
+    page.drawText({ github: "Scan to see the project on GitHub", project: "Scan to see the project", reel: "Scan to see the project reel" }[qrTo.kind], { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
+    page.drawText("tutedude.com", { x: 264, y: PAGE_H - 1091, size: 17, font: textFont, color: rgb(0x6b / 255, 0x0f / 255, 0x78 / 255) });
 
     doc.setTitle(`Certificate of Participation - ${cleanName(p.name)}`);
     doc.setSubject(`TuteDude Buildathon 2026 · ${id}`);
@@ -176,7 +192,7 @@
     return { made: entries.length, failed };
   }
 
-  const api = { certId, winner, githubUrl, fileName, build, download, downloadAll, zip };
+  const api = { certId, winner, githubUrl, qrTarget, fileName, build, download, downloadAll, zip };
   root.BuildathonCert = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
