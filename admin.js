@@ -102,7 +102,7 @@
     clearTimeout(waListTimer); clearTimeout(waChatTimer);
     if (waDlg.open) waDlg.close();
     WA.list = []; WA.seen = 0;
-    ["#teamList", "#ovBody", "#actList", "#moveList", "#probPreview", "#teamCount", "#nCount", "#waList", "#waChat", "#waCount"].forEach((s) => { const el = $(s); if (el) el.innerHTML = ""; });
+    ["#teamList", "#ovBody", "#actList", "#moveList", "#probPreview", "#teamCount", "#nCount", "#waList", "#waChat", "#waCount", "#subList", "#subCount"].forEach((s) => { const el = $(s); if (el) el.innerHTML = ""; });
     ["#teamSearch", "#pText", "#pLink", "#nTitle", "#nBody", "#lPass", "#moveSearch", "#waSearch", "#waText"].forEach((s) => { const el = $(s); if (el) el.value = ""; });
     Object.assign(S, { teams: [], total: 0, offset: 0, notifyTeam: null, moving: null, search: "" });
     $("#admEmail").textContent = "";
@@ -515,18 +515,48 @@
 
   /* ---------- submissions ---------- */
   const link = (u, label) => (/^https?:\/\/\S+$/i.test(u || "") ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : "");
+  // everyone in a team that submitted, by team code (teams that didn't submit are left out)
+  function subPeople(subs, people) {
+    const codes = new Set(subs.map((s) => s.teamCode)), by = {};
+    people.forEach((p) => { if (p.teamCode && codes.has(p.teamCode)) (by[p.teamCode] = by[p.teamCode] || []).push(p); });
+    Object.values(by).forEach((l) => l.sort((a, b) => (b.leader === true) - (a.leader === true)));
+    return by;
+  }
+  const subPerson = (p) => `<li><span><b>${esc(p.name)}</b>${p.leader ? ` <span class="lead">Leader</span>` : ""}${p.signedUp ? "" : ` <small class="muted">added by the leader, hasn't signed up</small>`}</span>
+      ${p.email ? `<a href="${esc(mailto(p.email))}">✉️ ${esc(p.email)}</a>` : `<span class="muted">no email</span>`}
+      ${waNum(p.whatsapp) ? `<a href="https://wa.me/${esc(waNum(p.whatsapp))}" target="_blank" rel="noopener">📱 +${esc(waNum(p.whatsapp))}</a>` : `<span class="muted">no number</span>`}</li>`;
   async function loadSubs() {
-    const list = await busy(null, () => rpc("admin_submissions"));
-    if (!list) return;
+    const got = await busy(null, () => Promise.all([rpc("admin_submissions"), rpc("admin_export")]));
+    if (!got) return;
+    const list = got[0], by = subPeople(list, got[1]);
     S.subs = list;
-    $("#subCount").textContent = `(${num(list.length)})`;
+    const people = list.reduce((n, s) => n + (by[s.teamCode] || []).length, 0);
+    $("#subCount").textContent = `(${num(list.length)} ${list.length === 1 ? "project" : "projects"} · ${num(people)} ${people === 1 ? "person" : "people"})`;
     $("#subList").innerHTML = list.length ? list.map((s) => `<div class="adm-card adm-sub">
         <div class="adm-sub-head"><div><h3>${esc(s.title)}</h3><p class="muted small">${esc(s.team)} · ${num(s.teamSize)} people · leader ${esc(s.leader || "–")}${s.submittedBy && s.submittedBy !== s.leader ? ` · submitted by ${esc(s.submittedBy)}` : ""} · ${esc(fmt(s.submittedAt))}${s.driveLink ? "" : ' · <b class="no">old form: no Drive folder yet</b>'}</p></div>
           <button class="btn btn-sm btn-ghost" type="button" data-act="sub-delete" data-id="${esc(s.teamId)}" data-name="${esc(s.team)}">Reopen</button></div>
         <p>${esc(s.summary)}</p>
         <p class="adm-sub-links">${link(s.projectLink, s.driveLink ? "Live product" : "Project")}${link(s.websiteLink, s.driveLink ? "Landing page" : "Website")}${link(s.videoLink, s.driveLink ? "Explainer video" : "Promo video")}${link(s.driveLink, "Drive folder")}${link(s.githubLink, "GitHub")}${link(s.instagramLink, "Instagram")}${link(s.xLink, "X")}</p>
         ${s.postLinks ? `<p class="adm-sub-links">${s.postLinks.split("\n").filter(Boolean).map((u, i) => link(u, "Post " + (i + 1))).join("")}</p>` : ""}
+        <ul class="adm-sub-people">${(by[s.teamCode] || []).map(subPerson).join("")}</ul>
       </div>`).join("") : `<p class="muted">No submissions yet.</p>`;
+  }
+  // one row per person who is in a team that submitted: their email, number and the team's project
+  async function exportSubPeople(btn) {
+    await busy(btn, async () => {
+      const [subs, all] = await Promise.all([rpc("admin_submissions"), rpc("admin_export")]);
+      const by = subPeople(subs, all), rows = [];
+      subs.forEach((s) => (by[s.teamCode] || []).forEach((p) => rows.push({ ...s, name: p.name, email: p.email, whatsapp: p.whatsapp, leader: p.leader, signedUp: p.signedUp })));
+      const cols = ["name", "email", "whatsapp", "leader", "signedUp", "team", "teamCode", "title", "summary", "projectLink", "websiteLink", "videoLink", "driveLink", "githubLink", "instagramLink", "xLink", "postLinks", "submittedAt"];
+      const cell = (v) => { let s = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const csv = "﻿" + [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      a.download = `buildathon-submitted-people-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast(`Exported ${num(rows.length)} people from ${num(subs.length)} submissions.`);
+    });
   }
   async function exportSubs(btn) {
     await busy(btn, async () => {
@@ -697,6 +727,7 @@
       case "wa-open": { const c = WA.list[Number(d.i)]; if (c) openWa(c); return; }
       case "export": return exportCsv(b);
       case "sub-export": return exportSubs(b);
+      case "sub-people-export": return exportSubPeople(b);
       case "sub-delete":
         if (!confirm(`Remove the submission of ${d.name}? Anyone in their team can then submit again.`)) return;
         return busy(b, async () => { await rpc("admin_delete_submission", { p_team: d.id }); toast("Submission removed. The team was told."); loadSubs(); });

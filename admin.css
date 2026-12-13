@@ -113,6 +113,10 @@ body.adm { background: var(--cream); min-height: 100vh; }
 .adm-sub h3, .adm-sub p { overflow-wrap: anywhere; }
 .adm-sub-links { display: flex; flex-wrap: wrap; gap: 14px; font-weight: 700; }
 .adm-sub-links a { color: var(--purple); }
+.adm-sub-people { list-style: none; margin: 0; padding: 10px 0 0; border-top: 2px dashed var(--ink); display: grid; gap: 6px; font-size: 14px; }
+.adm-sub-people li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: 4px 14px; align-items: baseline; }
+.adm-sub-people a { color: var(--ink); overflow-wrap: anywhere; }
+@media (max-width: 640px) { .adm-sub-people li { grid-template-columns: 1fr; padding-bottom: 6px; } }
 
 /* WhatsApp replies (live) */
 .adm-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: #25d366; color: #052e16; font: 800 12px/1 var(--font-mono); vertical-align: 1px; }
