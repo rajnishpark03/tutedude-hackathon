@@ -1997,7 +1997,6 @@
   function certBlock() {
     if (!S.team) return "Certificates are for people in a team that submitted a project.";
     if (!S.team.submission) return "Your team didn't submit a project, so there is no certificate.";
-    if (CERT.winner(S.team.name) && !CERT.leader(S.me && S.me.email)) return "Winning teams get a different certificate from TuteDude.";
     if (!CERT.qrTarget(certLinks(S.team.submission))) return "Your team's submission has no project link for the certificate. Message the organisers.";
     return "";
   }
@@ -2012,15 +2011,15 @@
     certBusy = true;
     if (btn) { btn.disabled = true; btn.textContent = "Making it…"; }
     try {
-      await CERT.download({ name: S.me.name, email: S.me.email, team: S.team.name, ...certLinks(S.team.submission) });
+      await CERT.download({ name: S.me.name, email: S.me.email, team: S.team.name, kind: btn && btn.dataset.kind, ...certLinks(S.team.submission) });
       toast(`Your certificate is downloaded, ${first(S.me.name)}.`);
     } catch (e) { toast((e && e.message) || "The certificate couldn't be made. Try again.", true); }
     finally { certBusy = false; if (btn) { btn.disabled = false; btn.textContent = label; } }
   }
   const certHtml = (t) => (CERT_ON && S.team === t && !certBlock()
     ? `<div class="submit-card cert-card"><p class="kicker">${ic("award")} Your certificate</p>
-        <p>Your certificate of ${CERT.leader(S.me.email) ? "leadership" : "participation"} is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel", video: "your team's explainer video" }[CERT.qrTarget(certLinks(t.submission)).kind]}.</p>
-        <span class="row-btns"><button class="btn btn-sm" type="button" data-act="certificate">Download certificate</button></span></div>` : "");
+        <p>Your ${{ winner: "winner's certificate", leader: "certificate of leadership", participation: "certificate of participation" }[CERT.kindOf({ email: S.me.email, team: t.name })]} is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel", video: "your team's explainer video" }[CERT.qrTarget(certLinks(t.submission)).kind]}.</p>
+        <span class="row-btns"><button class="btn btn-sm" type="button" data-act="certificate">Download certificate</button>${CERT.place(t.name) && CERT.leader(S.me.email) ? `<button class="btn btn-sm btn-ghost" type="button" data-act="certificate" data-kind="leader">Leadership certificate</button>` : ""}</span></div>` : "");
 
   function navSubmit() {
     const toBoard = () => $("#board").scrollIntoView({ behavior: "smooth" });

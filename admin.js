@@ -525,8 +525,8 @@
   const subPerson = (p) => `<li><span><b>${esc(p.name)}</b>${p.leader ? ` <span class="lead">Leader</span>` : ""}${p.signedUp ? "" : ` <small class="muted">added by the leader, hasn't signed up</small>`}</span>
       ${p.email ? `<a href="${esc(mailto(p.email))}">✉️ ${esc(p.email)}</a>` : `<span class="muted">no email</span>`}
       ${waNum(p.whatsapp) ? `<a href="https://wa.me/${esc(waNum(p.whatsapp))}" target="_blank" rel="noopener">📱 +${esc(waNum(p.whatsapp))}</a>` : `<span class="muted">no number</span>`}
-      ${p.cert ? `<button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert - 1}" title="Certificate id ${esc(CERT.certId(p.name, p.email, p.team))}">${CERT.leader(p.email) ? "Leadership certificate" : "Certificate"}</button>` : `<span class="muted">${p.winner ? "winner" : ""}</span>`}</li>`;
-  // certificates (certificate.js): everyone in a team that submitted, except the winning teams in config.js
+      ${p.cert ? `<span class="row-btns"><button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert - 1}" title="Certificate id ${esc(CERT.certId(p.name, p.email, p.team))}">${p.winner ? "Winner certificate" : CERT.leader(p.email) ? "Leadership certificate" : "Certificate"}</button>${p.cert2 ? `<button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert2 - 1}">Leadership certificate</button>` : ""}</span>` : `<span class="muted"></span>`}</li>`;
+  // certificates (certificate.js): everyone in a team that submitted; the winning teams in config.js get the winner's one
   const CERT = window.BuildathonCert;
   const certLinks = (s) => ({ github: s.githubLink, product: s.projectLink, instagram: s.instagramLink, video: s.videoLink, site: s.websiteLink, x: s.xLink, others: [s.driveLink, s.postLinks].join("\n") });
   function certPeople(subs, by) {
@@ -535,8 +535,11 @@
       const win = CERT ? CERT.winner(s.team) : "";
       (by[s.teamCode] || []).forEach((p) => {
         p.winner = !!win;
-        p.cert = 0;
-        if (CERT && (!win || CERT.leader(p.email)) && String(p.name || "").trim() && CERT.qrTarget(certLinks(s))) { list.push({ name: p.name, email: p.email, team: s.team, ...certLinks(s) }); p.cert = list.length; }
+        p.cert = p.cert2 = 0;
+        if (CERT && String(p.name || "").trim() && CERT.qrTarget(certLinks(s))) {
+          list.push({ name: p.name, email: p.email, team: s.team, ...certLinks(s) }); p.cert = list.length;
+          if (win && CERT.leader(p.email)) { list.push({ name: p.name, email: p.email, team: s.team, kind: "leader", ...certLinks(s) }); p.cert2 = list.length; }   // a winner who also led: both
+        }
       });
     });
     return list;
@@ -567,16 +570,16 @@
     S.certs = certPeople(list, by);
     const wins = list.filter((s) => CERT && CERT.winner(s.team)).map((s) => s.team);
     $("#certNote").textContent = `${num(S.certs.length)} ${S.certs.length === 1 ? "certificate" : "certificates"} to give. `
-      + (wins.length ? `Left out as winning teams: ${wins.join(", ")}.` : "No submitted team matches the winners' names in config.js.");
+      + (wins.length ? `Winner certificates for: ${wins.join(", ")}.` : "No submitted team matches the winners' names in config.js.");
     const people = list.reduce((n, s) => n + (by[s.teamCode] || []).length, 0);
     $("#subCount").textContent = `(${num(list.length)} ${list.length === 1 ? "project" : "projects"} · ${num(people)} ${people === 1 ? "person" : "people"})`;
     $("#subList").innerHTML = list.length ? list.map((s) => `<div class="adm-card adm-sub">
-        <div class="adm-sub-head"><div><h3>${esc(s.title)}${CERT && CERT.winner(s.team) ? ` <span class="lead">Winner: no participation certificate</span>` : ""}</h3><p class="muted small">${esc(s.team)} · ${num(s.teamSize)} people · leader ${esc(s.leader || "–")}${s.submittedBy && s.submittedBy !== s.leader ? ` · submitted by ${esc(s.submittedBy)}` : ""} · ${esc(fmt(s.submittedAt))}${s.driveLink ? "" : ' · <b class="no">old form: no Drive folder yet</b>'}</p></div>
+        <div class="adm-sub-head"><div><h3>${esc(s.title)}${CERT && CERT.winner(s.team) ? ` <span class="lead">Winner: ${["1st", "2nd", "3rd"][CERT.place(s.team) - 1]} place</span>` : ""}</h3><p class="muted small">${esc(s.team)} · ${num(s.teamSize)} people · leader ${esc(s.leader || "–")}${s.submittedBy && s.submittedBy !== s.leader ? ` · submitted by ${esc(s.submittedBy)}` : ""} · ${esc(fmt(s.submittedAt))}${s.driveLink ? "" : ' · <b class="no">old form: no Drive folder yet</b>'}</p></div>
           <button class="btn btn-sm btn-ghost" type="button" data-act="sub-delete" data-id="${esc(s.teamId)}" data-name="${esc(s.team)}">Reopen</button></div>
         <p>${esc(s.summary)}</p>
         <p class="adm-sub-links">${link(s.projectLink, s.driveLink ? "Live product" : "Project")}${link(s.websiteLink, s.driveLink ? "Landing page" : "Website")}${link(s.videoLink, s.driveLink ? "Explainer video" : "Promo video")}${link(s.driveLink, "Drive folder")}${link(s.githubLink, "GitHub")}${link(s.instagramLink, "Instagram")}${link(s.xLink, "X")}</p>
         ${s.postLinks ? `<p class="adm-sub-links">${s.postLinks.split("\n").filter(Boolean).map((u, i) => link(u, "Post " + (i + 1))).join("")}</p>` : ""}
-        ${CERT && !CERT.winner(s.team) ? ((q) => `<p class="small ${q && q.kind === "github" ? "muted" : "no"}">${!q ? "No project link in this submission: certificates can't be made for this team." : "Certificate QR opens: " + (q.kind === "github" ? "" : q.kind === "reel" ? "no GitHub link given, so the reel: " : q.kind === "video" ? "no GitHub or Instagram link given, so the explainer video: " : "no GitHub, Instagram or video link given, so: ") + esc(q.url)}</p>`)(CERT.qrTarget(certLinks(s))) : ""}
+        ${CERT ? ((q) => `<p class="small ${q && q.kind === "github" ? "muted" : "no"}">${!q ? "No project link in this submission: certificates can't be made for this team." : "Certificate QR opens: " + (q.kind === "github" ? "" : q.kind === "reel" ? "no GitHub link given, so the reel: " : q.kind === "video" ? "no GitHub or Instagram link given, so the explainer video: " : "no GitHub, Instagram or video link given, so: ") + esc(q.url)}</p>`)(CERT.qrTarget(certLinks(s))) : ""}
         <ul class="adm-sub-people">${(by[s.teamCode] || []).map(subPerson).join("")}</ul>
       </div>`).join("") : `<p class="muted">No submissions yet.</p>`;
   }
