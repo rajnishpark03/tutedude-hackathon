@@ -2019,7 +2019,7 @@
   }
   const certHtml = (t) => (CERT_ON && S.team === t && !certBlock()
     ? `<div class="submit-card cert-card"><p class="kicker">${ic("award")} Your certificate</p>
-        <p>Your certificate of participation is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel" }[CERT.qrTarget(certLinks(t.submission)).kind]}.</p>
+        <p>Your certificate of participation is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel", video: "your team's explainer video" }[CERT.qrTarget(certLinks(t.submission)).kind]}.</p>
         <span class="row-btns"><button class="btn btn-sm" type="button" data-act="certificate">Download certificate</button></span></div>` : "");
 
   function navSubmit() {
