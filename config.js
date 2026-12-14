@@ -104,7 +104,8 @@ window.BUILDATHON = {
      on: false = only organisers can make them (organiser panel → Submissions). on: true = students also get the
      "Certificate" button in the header and a card on their team page.
      The QR code opens the team's own work: GitHub repo, else live product, else reel. Never the event page.
-     The winning teams below get a different certificate, so they are left out: the names are matched loosely
+     The winning teams below, in the order 1st, 2nd, 3rd, get the winner's certificate ("Certificate of Achievement",
+     with their place and team name) in place of the participation one: the names are matched loosely
      (capitals, spaces and small spelling differences don't matter). */
   certificate: {
     on: true,
