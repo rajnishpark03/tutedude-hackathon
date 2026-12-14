@@ -101,10 +101,15 @@
     page.drawText(name, { x: CENTER_X - nameFont.widthOfTextAtSize(name, size) / 2, y: PAGE_H - 608, size, font: nameFont, color: rgb(0, 0, 0) });
 
     if (kind === "winner") {   // the winner's blank has no "For their…" line: it names the place and the team
-      const line = `For winning ${["1st", "2nd", "3rd"][place(p.team) - 1] || place(p.team) + "th"} place with team ${winner(p.team)} in the`;
+      // "For winning 1st place with team Marketing Maestros in the": the place and the team name in heavy black, like the event's name below it
+      const bold = files.boldFont ? await doc.embedFont(files.boldFont, { subset: true }) : textFont;
+      const grey = rgb(0x43 / 255, 0x43 / 255, 0x40 / 255), black = rgb(0, 0, 0);
+      const parts = [["For winning ", textFont, grey], [(["1st", "2nd", "3rd"][place(p.team) - 1] || place(p.team) + "th") + " place", bold, black], [" with team ", textFont, grey], [winner(p.team), bold, black], [" in the", textFont, grey]];
       let ls = 30;
-      while (textFont.widthOfTextAtSize(line, ls) > NAME_MAX_W && ls > 18) ls--;
-      page.drawText(line, { x: CENTER_X - textFont.widthOfTextAtSize(line, ls) / 2, y: PAGE_H - 669, size: ls, font: textFont, color: rgb(0x43 / 255, 0x43 / 255, 0x40 / 255) });
+      const width = () => parts.reduce((n, t) => n + t[1].widthOfTextAtSize(t[0], ls), 0);
+      while (width() > NAME_MAX_W && ls > 18) ls--;
+      let x = CENTER_X - width() / 2;
+      parts.forEach((t) => { page.drawText(t[0], { x, y: PAGE_H - 669, size: ls, font: t[1], color: t[2] }); x += t[1].widthOfTextAtSize(t[0], ls); });
     }
 
     const idText = "Certificate id: " + id;
@@ -162,6 +167,7 @@
     const r = await ready();
     const kind = kindOf(p), t = r.files.templates || (r.files.templates = {});
     if (kind !== "participation" && !t[kind]) t[kind] = await file("assets/certificate/" + TEMPLATE[kind]);
+    if (kind === "winner" && !r.files.boldFont) r.files.boldFont = await file("assets/certificate/Lato-Black.ttf");
     return build(r.lib, r.files, p);
   }
   function save(blob, name) {
