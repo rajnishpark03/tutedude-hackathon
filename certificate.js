@@ -1,6 +1,6 @@
 /* TuteDude Buildathon: participation certificates, made in the browser.
    The blank certificate (assets/certificate/template.pdf) gets the person's name, a certificate id and a QR code
-   that opens their team's work (GitHub repo, else live product, else reel). The QR never opens the event page. Used by the team page (board.js) and the organiser panel (admin.js).
+   that opens their team's work (GitHub repo, else reel, else explainer video). The QR never opens the event page. Used by the team page (board.js) and the organiser panel (admin.js).
    The libraries (vendor/pdf-lib, fontkit, qrcode) load only when a certificate is asked for. */
 (function (root) {
   "use strict";
@@ -44,16 +44,17 @@
   const webUrl = (u) => (/^https?:\/\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
   // What the QR opens: always the team's own work, never the event page.
   // The GitHub repo (a github.com link in another box counts when the GitHub box was left empty); no GitHub link →
-  // their live product; no product → their reel (the Instagram link, or an Instagram link among their posts); then
-  // the explainer video, landing page, Drive folder, a post or X. null when the team gave no link at all.
+  // their reel (the Instagram link, or an Instagram link among their posts); no reel → the explainer video. The live
+  // product comes only after those (many product links stopped working after the event), then the landing page,
+  // Drive folder, a post or X. null when the team gave no link at all.
   function qrTarget(p) {
     const others = String(p.others || "").split(/\s+/);
     const gh = githubUrl(p.github) || [p.product, p.site, ...others].map(githubUrl).find(Boolean);
     if (gh) return { url: gh, kind: "github" };
-    if (webUrl(p.product)) return { url: webUrl(p.product), kind: "project" };
     const reel = webUrl(p.instagram) || others.map(webUrl).find((u) => /^https?:\/\/(www\.)?instagram\.com\//i.test(u));
     if (reel) return { url: reel, kind: "reel" };
-    const rest = webUrl(p.video) || webUrl(p.site) || others.map(webUrl).find(Boolean) || webUrl(p.x);
+    if (webUrl(p.video)) return { url: webUrl(p.video), kind: "video" };
+    const rest = webUrl(p.product) || webUrl(p.site) || others.map(webUrl).find(Boolean) || webUrl(p.x);
     return rest ? { url: rest, kind: "project" } : null;
   }
   const fileName = (p) => `${certId(p.name, p.email, p.team)}_${cleanName(p.name).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")}.pdf`;
@@ -98,7 +99,7 @@
         c = e;
       }
     }
-    page.drawText({ github: "Scan to see the project on GitHub", project: "Scan to see the project", reel: "Scan to see the project reel" }[qrTo.kind], { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
+    page.drawText({ github: "Scan to see the project on GitHub", project: "Scan to see the project", reel: "Scan to see the project reel", video: "Scan to see the project video" }[qrTo.kind], { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
     page.drawText("tutedude.com", { x: 264, y: PAGE_H - 1091, size: 17, font: textFont, color: rgb(0x6b / 255, 0x0f / 255, 0x78 / 255) });
 
     doc.setTitle(`Certificate of Participation - ${cleanName(p.name)}`);

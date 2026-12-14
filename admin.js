@@ -576,7 +576,7 @@
         <p>${esc(s.summary)}</p>
         <p class="adm-sub-links">${link(s.projectLink, s.driveLink ? "Live product" : "Project")}${link(s.websiteLink, s.driveLink ? "Landing page" : "Website")}${link(s.videoLink, s.driveLink ? "Explainer video" : "Promo video")}${link(s.driveLink, "Drive folder")}${link(s.githubLink, "GitHub")}${link(s.instagramLink, "Instagram")}${link(s.xLink, "X")}</p>
         ${s.postLinks ? `<p class="adm-sub-links">${s.postLinks.split("\n").filter(Boolean).map((u, i) => link(u, "Post " + (i + 1))).join("")}</p>` : ""}
-        ${CERT && !CERT.winner(s.team) ? ((q) => `<p class="small ${q && q.kind === "github" ? "muted" : "no"}">${!q ? "No project link in this submission: certificates can't be made for this team." : "Certificate QR opens: " + (q.kind === "github" ? "" : q.kind === "reel" ? "no GitHub or product link given, so the reel: " : "no GitHub link given, so: ") + esc(q.url)}</p>`)(CERT.qrTarget(certLinks(s))) : ""}
+        ${CERT && !CERT.winner(s.team) ? ((q) => `<p class="small ${q && q.kind === "github" ? "muted" : "no"}">${!q ? "No project link in this submission: certificates can't be made for this team." : "Certificate QR opens: " + (q.kind === "github" ? "" : q.kind === "reel" ? "no GitHub link given, so the reel: " : q.kind === "video" ? "no GitHub or Instagram link given, so the explainer video: " : "no GitHub, Instagram or video link given, so: ") + esc(q.url)}</p>`)(CERT.qrTarget(certLinks(s))) : ""}
         <ul class="adm-sub-people">${(by[s.teamCode] || []).map(subPerson).join("")}</ul>
       </div>`).join("") : `<p class="muted">No submissions yet.</p>`;
   }
