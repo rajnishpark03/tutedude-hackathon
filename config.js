@@ -107,7 +107,7 @@ window.BUILDATHON = {
      The winning teams below get a different certificate, so they are left out: the names are matched loosely
      (capitals, spaces and small spelling differences don't matter). */
   certificate: {
-    on: false,
+    on: true,
     winners: ["Marketing Maestros", "Builder's Shack", "Cosmic Builders"]
   }
 };
