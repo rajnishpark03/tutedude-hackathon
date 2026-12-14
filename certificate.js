@@ -57,6 +57,15 @@
     const rest = webUrl(p.product) || webUrl(p.site) || others.map(webUrl).find(Boolean) || webUrl(p.x);
     return rest ? { url: rest, kind: "project" } : null;
   }
+  // Leadership certificates: config.js lists a key made from the person's email (not the email itself: this file is public).
+  // Two FNV-1a passes over the lowercased email, 16 hex letters.
+  function emailKey(email) {
+    const s = String(email || "").trim().toLowerCase();
+    let a = 0x811c9dc5, b = 0x01000193;
+    for (let i = 0; i < s.length; i++) { a ^= s.charCodeAt(i); a = Math.imul(a, 0x01000193) >>> 0; b ^= s.charCodeAt(s.length - 1 - i); b = Math.imul(b, 0x811c9dc5) >>> 0; }
+    return s ? (a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0")) : "";
+  }
+  const leader = (email) => !!emailKey(email) && (CFG.leaders || []).includes(emailKey(email));
   const fileName = (p) => `${certId(p.name, p.email, p.team)}_${cleanName(p.name).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")}.pdf`;
 
   /* ---------- the PDF ---------- */
@@ -65,11 +74,12 @@
     const { PDFDocument, rgb } = lib.PDFLib;
     const name = cleanName(p.name).toUpperCase();
     if (!name) throw new Error("This person has no name.");
-    const id = certId(p.name, p.email, p.team), qrTo = qrTarget(p);
+    const id = certId(p.name, p.email, p.team), qrTo = qrTarget(p), lead = leader(p.email);
     if (!qrTo) throw new Error(`${cleanName(p.team) || "This team"} gave no project link, so there is nothing for the certificate's QR code to open.`);
     const target = qrTo.url;
 
-    const doc = await PDFDocument.load(files.template);
+    if (lead && !files.leadTemplate) throw new Error("The leadership certificate couldn't load. Check your connection and try again.");
+    const doc = await PDFDocument.load(lead ? files.leadTemplate : files.template);
     doc.registerFontkit(lib.fontkit);
     const nameFont = await doc.embedFont(files.nameFont, { subset: true });
     const textFont = await doc.embedFont(files.textFont, { subset: true });
@@ -102,7 +112,7 @@
     page.drawText({ github: "Scan to see the project on GitHub", project: "Scan to see the project", reel: "Scan to see the project reel", video: "Scan to see the project video" }[qrTo.kind], { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
     page.drawText("tutedude.com", { x: 264, y: PAGE_H - 1091, size: 17, font: textFont, color: rgb(0x6b / 255, 0x0f / 255, 0x78 / 255) });
 
-    doc.setTitle(`Certificate of Participation - ${cleanName(p.name)}`);
+    doc.setTitle(`Certificate of ${lead ? "Leadership" : "Participation"} - ${cleanName(p.name)}`);
     doc.setSubject(`TuteDude Buildathon 2026 · ${id}`);
     doc.setAuthor("TuteDude");
     return doc.save();
@@ -136,6 +146,7 @@
   }
   async function bytes(p) {
     const r = await ready();
+    if (leader(p.email) && !r.files.leadTemplate) r.files.leadTemplate = await file("assets/certificate/template-leadership.pdf");
     return build(r.lib, r.files, p);
   }
   function save(blob, name) {
@@ -193,7 +204,7 @@
     return { made: entries.length, failed };
   }
 
-  const api = { certId, winner, githubUrl, qrTarget, fileName, build, download, downloadAll, zip };
+  const api = { certId, winner, leader, emailKey, githubUrl, qrTarget, fileName, build, download, downloadAll, zip };
   root.BuildathonCert = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
