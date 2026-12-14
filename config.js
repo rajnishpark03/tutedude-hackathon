@@ -108,6 +108,9 @@ window.BUILDATHON = {
      (capitals, spaces and small spelling differences don't matter). */
   certificate: {
     on: true,
-    winners: ["Marketing Maestros", "Builder's Shack", "Cosmic Builders"]
+    winners: ["Marketing Maestros", "Builder's Shack", "Cosmic Builders"],
+    /* People who get "Certificate of Leadership" in place of the participation one. Not their email (this file is
+       public) but its key: BuildathonCert.emailKey("name@example.com") in the browser console on the site. */
+    leaders: ["927eb581f546a50d", "c025bc9316892c33"]
   }
 };

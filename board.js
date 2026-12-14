@@ -1997,7 +1997,7 @@
   function certBlock() {
     if (!S.team) return "Certificates are for people in a team that submitted a project.";
     if (!S.team.submission) return "Your team didn't submit a project, so there is no certificate.";
-    if (CERT.winner(S.team.name)) return "Winning teams get a different certificate from TuteDude.";
+    if (CERT.winner(S.team.name) && !CERT.leader(S.me && S.me.email)) return "Winning teams get a different certificate from TuteDude.";
     if (!CERT.qrTarget(certLinks(S.team.submission))) return "Your team's submission has no project link for the certificate. Message the organisers.";
     return "";
   }
@@ -2019,7 +2019,7 @@
   }
   const certHtml = (t) => (CERT_ON && S.team === t && !certBlock()
     ? `<div class="submit-card cert-card"><p class="kicker">${ic("award")} Your certificate</p>
-        <p>Your certificate of participation is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel", video: "your team's explainer video" }[CERT.qrTarget(certLinks(t.submission)).kind]}.</p>
+        <p>Your certificate of ${CERT.leader(S.me.email) ? "leadership" : "participation"} is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel", video: "your team's explainer video" }[CERT.qrTarget(certLinks(t.submission)).kind]}.</p>
         <span class="row-btns"><button class="btn btn-sm" type="button" data-act="certificate">Download certificate</button></span></div>` : "");
 
   function navSubmit() {

@@ -525,7 +525,7 @@
   const subPerson = (p) => `<li><span><b>${esc(p.name)}</b>${p.leader ? ` <span class="lead">Leader</span>` : ""}${p.signedUp ? "" : ` <small class="muted">added by the leader, hasn't signed up</small>`}</span>
       ${p.email ? `<a href="${esc(mailto(p.email))}">✉️ ${esc(p.email)}</a>` : `<span class="muted">no email</span>`}
       ${waNum(p.whatsapp) ? `<a href="https://wa.me/${esc(waNum(p.whatsapp))}" target="_blank" rel="noopener">📱 +${esc(waNum(p.whatsapp))}</a>` : `<span class="muted">no number</span>`}
-      ${p.cert ? `<button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert - 1}" title="Certificate id ${esc(CERT.certId(p.name, p.email, p.team))}">Certificate</button>` : `<span class="muted">${p.winner ? "winner" : ""}</span>`}</li>`;
+      ${p.cert ? `<button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert - 1}" title="Certificate id ${esc(CERT.certId(p.name, p.email, p.team))}">${CERT.leader(p.email) ? "Leadership certificate" : "Certificate"}</button>` : `<span class="muted">${p.winner ? "winner" : ""}</span>`}</li>`;
   // certificates (certificate.js): everyone in a team that submitted, except the winning teams in config.js
   const CERT = window.BuildathonCert;
   const certLinks = (s) => ({ github: s.githubLink, product: s.projectLink, instagram: s.instagramLink, video: s.videoLink, site: s.websiteLink, x: s.xLink, others: [s.driveLink, s.postLinks].join("\n") });
@@ -536,7 +536,7 @@
       (by[s.teamCode] || []).forEach((p) => {
         p.winner = !!win;
         p.cert = 0;
-        if (CERT && !win && String(p.name || "").trim() && CERT.qrTarget(certLinks(s))) { list.push({ name: p.name, email: p.email, team: s.team, ...certLinks(s) }); p.cert = list.length; }
+        if (CERT && (!win || CERT.leader(p.email)) && String(p.name || "").trim() && CERT.qrTarget(certLinks(s))) { list.push({ name: p.name, email: p.email, team: s.team, ...certLinks(s) }); p.cert = list.length; }
       });
     });
     return list;
