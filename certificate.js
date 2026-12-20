@@ -26,12 +26,16 @@
     return (CFG.winners || []).find((w) => alike(n, norm(w)) >= 0.8) || "";
   }
 
+  // The name on the certificate: the person's own, unless certificate.names in config.js gives another for their
+  // email's key (see emailKey below), e.g. a correction the person asked for.
+  const nameOf = (name, email) => cleanName((CFG.names || {})[emailKey(email)] || name);
+
   // the same person always gets the same id, on the team page and in the organiser panel: it comes from their email
   function certId(name, email, team) {
     const key = String(email || "").trim().toLowerCase() || norm(name) + "|" + norm(team);
     let h = 0x811c9dc5;
     for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    const letters = cleanName(name).replace(/[^A-Za-z]/g, "").toUpperCase();
+    const letters = nameOf(name, email).replace(/[^A-Za-z]/g, "").toUpperCase();
     return `TD-${(letters + "XXXX").slice(0, 4)}-BLD-${100000 + (h % 900000)}`;
   }
 
@@ -88,13 +92,13 @@
   // A listed leader in a winning team can get both: p.kind = "leader" asks for the leadership one.
   const kindOf = (p) => (p.kind === "leader" && leader(p.email) ? "leader" : place(p.team) ? "winner" : leader(p.email) ? "leader" : "participation");
   const TEMPLATE = { participation: "template.pdf", leader: "template-leadership.pdf", winner: "template-winner.pdf" };
-  const fileName = (p) => `${certId(p.name, p.email, p.team)}_${cleanName(p.name).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")}${kindOf(p) === "leader" && place(p.team) ? "_Leadership" : ""}.pdf`;
+  const fileName = (p) => `${certId(p.name, p.email, p.team)}_${nameOf(p.name, p.email).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")}${kindOf(p) === "leader" && place(p.team) ? "_Leadership" : ""}.pdf`;
 
   /* ---------- the PDF ---------- */
   // lib = { PDFLib, fontkit, qrcode }, files = { template, nameFont, textFont } as ArrayBuffers; returns the PDF's bytes
   async function build(lib, files, p) {
     const { PDFDocument, rgb } = lib.PDFLib;
-    const name = cleanName(p.name).toUpperCase();
+    const shown = nameOf(p.name, p.email), name = shown.toUpperCase();
     if (!name) throw new Error("This person has no name.");
     const id = certId(p.name, p.email, p.team), qrTo = qrTarget(p), kind = kindOf(p);
     if (!qrTo) throw new Error(`${cleanName(p.team) || "This team"} gave no project link, so there is nothing for the certificate's QR code to open.`);
@@ -110,7 +114,7 @@
 
     const have = new Set(nameFont.getCharacterSet());
     const missing = [...new Set([...name].filter((ch) => ch !== " " && !have.has(ch.codePointAt(0))))];
-    if (missing.length) throw new Error(`The certificate's font has no letter for “${missing.join("")}” in ${p.name}. Write the name in English letters.`);
+    if (missing.length) throw new Error(`The certificate's font has no letter for “${missing.join("")}” in ${shown}. Write the name in English letters.`);
 
     let size = 68;
     while (nameFont.widthOfTextAtSize(name, size) > NAME_MAX_W && size > 30) size--;
@@ -147,7 +151,7 @@
     page.drawText({ github: "Scan to see the project on GitHub", project: "Scan to see the project", reel: "Scan to see the project reel", video: "Scan to see the project video", site: "Scan to visit TuteDude" }[qrTo.kind], { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
     page.drawText("tutedude.com", { x: 264, y: PAGE_H - 1091, size: 17, font: textFont, color: rgb(0x6b / 255, 0x0f / 255, 0x78 / 255) });
 
-    doc.setTitle(`Certificate of ${{ leader: "Leadership", winner: "Achievement", participation: "Participation" }[kind]} - ${cleanName(p.name)}`);
+    doc.setTitle(`Certificate of ${{ leader: "Leadership", winner: "Achievement", participation: "Participation" }[kind]} - ${shown}`);
     doc.setSubject(`TuteDude Buildathon 2026 · ${id}`);
     doc.setAuthor("TuteDude");
     return doc.save();
@@ -241,7 +245,7 @@
     return { made: entries.length, failed };
   }
 
-  const api = { certId, winner, place, kindOf, leader, emailKey, extraTeam, githubUrl, qrTarget, fileName, build, download, downloadAll, zip };
+  const api = { certId, nameOf, winner, place, kindOf, leader, emailKey, extraTeam, githubUrl, qrTarget, fileName, build, download, downloadAll, zip };
   root.BuildathonCert = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
