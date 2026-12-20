@@ -2020,7 +2020,7 @@
   }
   const certHtml = (t) => (CERT_ON && S.team === t && !certBlock()
     ? `<div class="submit-card cert-card"><p class="kicker">${ic("award")} Your certificate</p>
-        <p>Your ${{ winner: "winner's certificate", leader: "certificate of leadership", participation: "certificate of participation" }[CERT.kindOf({ email: S.me.email, team: t.name })]} is ready, in the name <b>${esc(S.me.name)}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel", video: "your team's explainer video", site: "the TuteDude website" }[CERT.qrTarget(certLinks(certSub(t), t.name)).kind]}.</p>
+        <p>Your ${{ winner: "winner's certificate", leader: "certificate of leadership", participation: "certificate of participation" }[CERT.kindOf({ email: S.me.email, team: t.name })]} is ready, in the name <b>${esc(CERT.nameOf(S.me.name, S.me.email))}</b>. Its QR code opens ${{ github: "your team's GitHub repo", project: "your team's project", reel: "your team's reel", video: "your team's explainer video", site: "the TuteDude website" }[CERT.qrTarget(certLinks(certSub(t), t.name)).kind]}.</p>
         <span class="row-btns"><button class="btn btn-sm" type="button" data-act="certificate">Download certificate</button>${CERT.place(t.name) && CERT.leader(S.me.email) ? `<button class="btn btn-sm btn-ghost" type="button" data-act="certificate" data-kind="leader">Leadership certificate</button>` : ""}</span></div>` : "");
 
   function navSubmit() {
