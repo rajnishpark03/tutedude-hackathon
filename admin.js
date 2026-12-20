@@ -528,7 +528,19 @@
       ${p.cert ? `<span class="row-btns"><button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert - 1}" title="Certificate id ${esc(CERT.certId(p.name, p.email, p.team))}">${p.winner ? "Winner certificate" : CERT.leader(p.email) ? "Leadership certificate" : "Certificate"}</button>${p.cert2 ? `<button class="btn btn-sm btn-ghost" type="button" data-act="cert" data-i="${p.cert2 - 1}">Leadership certificate</button>` : ""}</span>` : `<span class="muted"></span>`}</li>`;
   // certificates (certificate.js): everyone in a team that submitted; the winning teams in config.js get the winner's one
   const CERT = window.BuildathonCert;
-  const certLinks = (s) => ({ github: s.githubLink, product: s.projectLink, instagram: s.instagramLink, video: s.videoLink, site: s.websiteLink, x: s.xLink, others: [s.driveLink, s.postLinks].join("\n") });
+  // teams in certificate.extraTeams (config.js) get certificates with no submission on record: listed after the real ones
+  function withExtraTeams(subs, people) {
+    const codes = new Set(subs.map((s) => s.teamCode)), extra = [];
+    people.forEach((p) => {
+      if (!CERT || !p.teamCode || codes.has(p.teamCode) || !CERT.extraTeam(p.team)) return;
+      codes.add(p.teamCode);
+      extra.push({ team: p.team, teamCode: p.teamCode, teamSize: p.teamSize, noSub: true, title: p.team,
+        leader: (people.find((q) => q.teamCode === p.teamCode && q.leader === true) || {}).name || "",
+        summary: "No submission on record. This team gets certificates because the organisers listed it (certificate.extraTeams in config.js)." });
+    });
+    return subs.concat(extra);
+  }
+  const certLinks = (s) => ({ team: s.team, github: s.githubLink, product: s.projectLink, instagram: s.instagramLink, video: s.videoLink, site: s.websiteLink, x: s.xLink, others: [s.driveLink, s.postLinks].join("\n") });
   function certPeople(subs, by) {
     const list = [];
     subs.forEach((s) => {
@@ -565,7 +577,7 @@
   async function loadSubs() {
     const got = await busy(null, () => Promise.all([rpc("admin_submissions"), rpc("admin_export")]));
     if (!got) return;
-    const list = got[0], by = subPeople(list, got[1]);
+    const list = withExtraTeams(got[0], got[1]), by = subPeople(list, got[1]);
     S.subs = list;
     S.certs = certPeople(list, by);
     const wins = list.filter((s) => CERT && CERT.winner(s.team)).map((s) => s.team);
@@ -574,8 +586,8 @@
     const people = list.reduce((n, s) => n + (by[s.teamCode] || []).length, 0);
     $("#subCount").textContent = `(${num(list.length)} ${list.length === 1 ? "project" : "projects"} · ${num(people)} ${people === 1 ? "person" : "people"})`;
     $("#subList").innerHTML = list.length ? list.map((s) => `<div class="adm-card adm-sub">
-        <div class="adm-sub-head"><div><h3>${esc(s.title)}${CERT && CERT.winner(s.team) ? ` <span class="lead">Winner: ${["1st", "2nd", "3rd"][CERT.place(s.team) - 1]} place</span>` : ""}</h3><p class="muted small">${esc(s.team)} · ${num(s.teamSize)} people · leader ${esc(s.leader || "–")}${s.submittedBy && s.submittedBy !== s.leader ? ` · submitted by ${esc(s.submittedBy)}` : ""} · ${esc(fmt(s.submittedAt))}${s.driveLink ? "" : ' · <b class="no">old form: no Drive folder yet</b>'}</p></div>
-          <button class="btn btn-sm btn-ghost" type="button" data-act="sub-delete" data-id="${esc(s.teamId)}" data-name="${esc(s.team)}">Reopen</button></div>
+        <div class="adm-sub-head"><div><h3>${esc(s.title)}${CERT && CERT.winner(s.team) ? ` <span class="lead">Winner: ${["1st", "2nd", "3rd"][CERT.place(s.team) - 1]} place</span>` : ""}</h3><p class="muted small">${esc(s.team)} · ${num(s.teamSize)} people · leader ${esc(s.leader || "–")}${s.noSub ? ' · <b class="no">no submission on record</b>' : `${s.submittedBy && s.submittedBy !== s.leader ? ` · submitted by ${esc(s.submittedBy)}` : ""} · ${esc(fmt(s.submittedAt))}${s.driveLink ? "" : ' · <b class="no">old form: no Drive folder yet</b>'}`}</p></div>
+          ${s.noSub ? "" : `<button class="btn btn-sm btn-ghost" type="button" data-act="sub-delete" data-id="${esc(s.teamId)}" data-name="${esc(s.team)}">Reopen</button>`}</div>
         <p>${esc(s.summary)}</p>
         <p class="adm-sub-links">${link(s.projectLink, s.driveLink ? "Live product" : "Project")}${link(s.websiteLink, s.driveLink ? "Landing page" : "Website")}${link(s.videoLink, s.driveLink ? "Explainer video" : "Promo video")}${link(s.driveLink, "Drive folder")}${link(s.githubLink, "GitHub")}${link(s.instagramLink, "Instagram")}${link(s.xLink, "X")}</p>
         ${s.postLinks ? `<p class="adm-sub-links">${s.postLinks.split("\n").filter(Boolean).map((u, i) => link(u, "Post " + (i + 1))).join("")}</p>` : ""}
@@ -586,7 +598,8 @@
   // one row per person who is in a team that submitted: their email, number and the team's project
   async function exportSubPeople(btn) {
     await busy(btn, async () => {
-      const [subs, all] = await Promise.all([rpc("admin_submissions"), rpc("admin_export")]);
+      let [subs, all] = await Promise.all([rpc("admin_submissions"), rpc("admin_export")]);
+      subs = withExtraTeams(subs, all);
       const by = subPeople(subs, all), rows = [];
       certPeople(subs, by);
       subs.forEach((s) => (by[s.teamCode] || []).forEach((p) => rows.push({ ...s, name: p.name, email: p.email, whatsapp: p.whatsapp, leader: p.leader, signedUp: p.signedUp,

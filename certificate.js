@@ -35,6 +35,13 @@
     return `TD-${(letters + "XXXX").slice(0, 4)}-BLD-${100000 + (h % 900000)}`;
   }
 
+  // Teams that get certificates though no submission of theirs is on record (certificate.extraTeams in config.js).
+  // Returns the name it matched (loosely, like the winners), or "".
+  function extraTeam(team) {
+    const n = norm(team);
+    return Object.keys(CFG.extraTeams || {}).find((w) => alike(n, norm(w)) >= 0.8) || "";
+  }
+
   // a github.com link ("" if it isn't one); one typed without https:// still counts
   function githubUrl(u) {
     let s = String(u || "").trim();
@@ -48,6 +55,15 @@
   // product comes only after those (many product links stopped working after the event), then the landing page,
   // Drive folder, a post or X. null when the team gave no link at all.
   function qrTarget(p) {
+    const own = ownLink(p);
+    if (own) return own;
+    // a team in certificate.extraTeams (config.js) with no submission on record: the link given there, else tutedude.com
+    const ex = extraTeam(p.team);
+    if (!ex) return null;
+    const u = CFG.extraTeams[ex];
+    return githubUrl(u) ? { url: githubUrl(u), kind: "github" } : webUrl(u) ? { url: webUrl(u), kind: "project" } : { url: "https://tutedude.com", kind: "site" };
+  }
+  function ownLink(p) {
     const others = String(p.others || "").split(/\s+/);
     const gh = githubUrl(p.github) || [p.product, p.site, ...others].map(githubUrl).find(Boolean);
     if (gh) return { url: gh, kind: "github" };
@@ -128,7 +144,7 @@
         c = e;
       }
     }
-    page.drawText({ github: "Scan to see the project on GitHub", project: "Scan to see the project", reel: "Scan to see the project reel", video: "Scan to see the project video" }[qrTo.kind], { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
+    page.drawText({ github: "Scan to see the project on GitHub", project: "Scan to see the project", reel: "Scan to see the project reel", video: "Scan to see the project video", site: "Scan to visit TuteDude" }[qrTo.kind], { x: 264, y: PAGE_H - 1065, size: 19, font: textFont, color: rgb(0, 0, 0) });
     page.drawText("tutedude.com", { x: 264, y: PAGE_H - 1091, size: 17, font: textFont, color: rgb(0x6b / 255, 0x0f / 255, 0x78 / 255) });
 
     doc.setTitle(`Certificate of ${{ leader: "Leadership", winner: "Achievement", participation: "Participation" }[kind]} - ${cleanName(p.name)}`);
@@ -225,7 +241,7 @@
     return { made: entries.length, failed };
   }
 
-  const api = { certId, winner, place, kindOf, leader, emailKey, githubUrl, qrTarget, fileName, build, download, downloadAll, zip };
+  const api = { certId, winner, place, kindOf, leader, emailKey, extraTeam, githubUrl, qrTarget, fileName, build, download, downloadAll, zip };
   root.BuildathonCert = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

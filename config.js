@@ -112,6 +112,9 @@ window.BUILDATHON = {
     winners: ["Marketing Maestros", "Builder's Shack", "Cosmic Builders"],
     /* People who get "Certificate of Leadership" in place of the participation one. Not their email (this file is
        public) but its key: BuildathonCert.emailKey("name@example.com") in the browser console on the site. */
-    leaders: ["927eb581f546a50d", "c025bc9316892c33"]
+    leaders: ["927eb581f546a50d", "c025bc9316892c33"],
+    /* Teams that get certificates though their submission is not on record (Jeevan Raksha's was deleted by mistake
+       after submissions closed). Team name: their project link for the QR code, or "" (the QR then opens tutedude.com). */
+    extraTeams: { "Jeevan Raksha": "" }
   }
 };
